@@ -1,0 +1,24 @@
+{
+  "name": "WARZONE ZERO — Tactical Combined-Arms Warfare",
+  "short_name": "WARZONE ZERO",
+  "description": "WARZONE ZERO — 3D Tactical Open-World FPS & Combined-Arms Land, Sea & Air Warfare with Cars, Tanks, Warships, Submarines, Jets & Parachutes.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#08090c",
+  "theme_color": "#dc1e24",
+  "icons": [
+    {
+      "src": "./assets/warzone-zero-logo.jpg",
+      "sizes": "1024x768",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

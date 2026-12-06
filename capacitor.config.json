@@ -1,0 +1,9 @@
+{
+  "appId": "com.warzonezero.game",
+  "appName": "WARZONE ZERO",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#08090c",
+    "allowMixedContent": true
+  }
+}

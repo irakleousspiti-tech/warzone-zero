@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#08090c" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>WARZONE ZERO — Tactical Combined-Arms Warfare</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/jpeg" href="./assets/warzone-zero-logo.jpg" />
+  <link rel="stylesheet" href="./styles.css?v=32" />
+</head>
+<body>
+  <!-- 3D Viewport -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Full-screen FX & Subtle Cinematic Lens Vignette -->
+  <div id="cinematic-vignette"></div>
+  <div id="damage-flash"></div>
+  <div id="flashbang-overlay"></div>
+
+  <!-- CS:GO Sniper / AUG Scope Overlay -->
+  <div id="scope-overlay" class="hidden">
+    <div class="scope-line-h"></div>
+    <div class="scope-line-v"></div>
+    <div class="scope-dot"></div>
+  </div>
+
+  <!-- Authentic CS:GO Panorama Tactical HUD -->
+  <div id="hud" class="hidden">
+    <!-- Top Left: Rotating CS:GO Player-Centered Radar -->
+    <div class="radar-wrap">
+      <div class="radar-callout" id="zone-label">CT SPAWN</div>
+      <canvas id="radar" width="156" height="156"></canvas>
+    </div>
+
+    <!-- Top Center: CS:GO Competitive Scoreboard Bar & C4 Alert -->
+    <div class="top-center-col">
+      <div class="top-bar">
+        <div class="team-pill ct">
+          <span class="team-tag">CT</span>
+          <span class="team-score" id="score-ct">0</span>
+          <span class="alive-dots" id="alive-ct"></span>
+        </div>
+        <div class="timer-pill" id="timer-pill">
+          <div id="round-timer">1:45</div>
+          <div id="round-info">ROUND 1</div>
+        </div>
+        <div class="team-pill t">
+          <span class="alive-dots" id="alive-t"></span>
+          <span class="team-score" id="score-t">0</span>
+          <span class="team-tag">T</span>
+        </div>
+      </div>
+      <div id="bomb-alert" class="hidden">💣 BOMB PLANTED — SITE A</div>
+    </div>
+
+    <!-- Top Right: Quick HUD Actions + CS:GO Kill Feed -->
+    <div class="top-right">
+      <div class="hud-mini-actions">
+        <button id="btn-hud-buy" class="mini-btn gold" title="Buy Wheel (B)">🛒 BUY [B]</button>
+        <button id="btn-hud-radio" class="mini-btn" title="Radio Commands (Z)">📻 [Z]</button>
+        <button id="btn-hud-drop" class="mini-btn" title="Drop Weapon (G)">⬇ [G]</button>
+        <button id="btn-hud-inspect" class="mini-btn" title="Inspect (F)">✨ [F]</button>
+        <button id="btn-hud-score" class="mini-btn" title="Scoreboard (Tab)">📊</button>
+        <button id="btn-hud-pause" class="mini-btn" title="Menu (Esc)">☰</button>
+      </div>
+      <div id="kill-feed"></div>
+    </div>
+
+    <!-- Center Crosshair, Directional Hit Arc & Hitmarker -->
+    <div id="hit-dir-wrap"><div id="hit-dir-arc"></div></div>
+    <div id="crosshair" class="ch-classic">
+      <span class="ch-line ch-top"></span>
+      <span class="ch-line ch-bottom"></span>
+      <span class="ch-line ch-left"></span>
+      <span class="ch-line ch-right"></span>
+      <span class="ch-dot"></span>
+    </div>
+    <div id="hitmarker" class="hidden">
+      <span class="hm-a"></span>
+      <span class="hm-b"></span>
+    </div>
+
+    <!-- Kill Streak / Headshot Callout -->
+    <div id="callout-badge" class="hidden">HEADSHOT!</div>
+
+    <!-- CS:GO Round Win & MVP Star Banner -->
+    <div id="round-banner" class="hidden">
+      <div id="banner-title">COUNTER-TERRORISTS WIN</div>
+      <div id="banner-sub">Round 1 Complete</div>
+      <div id="banner-mvp" class="hidden">★ MVP: You — Most Eliminations</div>
+    </div>
+
+    <!-- Contextual Prompt (C4 Plant / Defuse OR Pickup Dropped Weapon) -->
+    <div id="c4-prompt" class="hidden">
+      <div id="c4-prompt-text">Κράτα [E] για τοποθέτηση C4</div>
+      <div class="c4-track hidden" id="c4-track"><div id="c4-fill"></div></div>
+    </div>
+
+    <!-- Reload Bar -->
+    <div id="reload-bar-wrap" class="hidden">
+      <div class="reload-text">RELOADING...</div>
+      <div class="reload-track"><div id="reload-fill"></div></div>
+    </div>
+
+    <!-- CS:GO Tactical Radio Commands Menu ([Z]) -->
+    <div id="radio-menu" class="hidden">
+      <div class="rm-title">📻 RADIO COMMANDS [Z]</div>
+      <button class="rm-btn" data-cmd="a"><b>1</b> Rush Site A!</button>
+      <button class="rm-btn" data-cmd="b"><b>2</b> Rush Site B!</button>
+      <button class="rm-btn" data-cmd="mid"><b>3</b> Push Mid!</button>
+      <button class="rm-btn" data-cmd="follow"><b>4</b> Follow Me!</button>
+      <button class="rm-btn" data-cmd="nice"><b>5</b> Nice Shot!</button>
+    </div>
+
+    <!-- Authentic CS:GO Death Damage Summary Card -->
+    <div id="death-card" class="hidden">
+      <div class="dc-header" id="dc-killer">KILLED BY VIPER • AK-47</div>
+      <div class="dc-body">
+        <div class="dc-stat given" id="dc-given">Damage Given: 0 in 0 hits</div>
+        <div class="dc-stat taken" id="dc-taken">Damage Taken: 100 in 1 hit</div>
+      </div>
+    </div>
+
+    <!-- CS2 Bottom-Center Kill Card Skulls + Arms Race Level Bar -->
+    <div id="kill-cards"></div>
+    <div id="arms-race-bar" class="hidden">🎯 ARMS RACE • LEVEL 1/10 (M4A1-S)</div>
+
+    <!-- Click-to-Lock Hint (PC) or Spectator Skip -->
+    <div id="center-prompt" class="hidden">Κάνε κλικ στην οθόνη για στόχευση (B: Buy Wheel • G: Drop • E: Pickup/C4)</div>
+    <div id="spectator-bar" class="hidden">
+      <span id="spectator-text">Παρακολουθείς συμπαίκτη...</span>
+      <button id="btn-skip-round" class="btn-small">Γρήγορο Τέλος Γύρου ⏩</button>
+    </div>
+
+    <!-- Bottom Left: CS:GO Radio Chat + Money + Health & Armor -->
+    <div class="hud-bottom-left">
+      <div id="radio-chat"></div>
+      <div class="money-row">
+        <div class="money-display" id="hud-money">$800</div>
+        <div class="gear-tags" id="hud-gear-tags"></div>
+      </div>
+      <div class="vitals-row">
+        <div class="vital-box">
+          <span class="vital-icon hp">✚</span>
+          <span class="vital-val" id="hud-hp">100</span>
+        </div>
+        <div class="vital-box">
+          <span class="vital-icon armor">🛡</span>
+          <span class="vital-val" id="hud-armor">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Right: Grenades (4-7), Classic 3 CS:GO Weapon Slots & Ammo -->
+    <div class="hud-bottom-right">
+      <div class="nade-slots">
+        <button class="nade-pill" id="nade-he" title="HE Frag [4]">💣 <span>1</span> <kbd>4</kbd></button>
+        <button class="nade-pill" id="nade-flash" title="Flashbang [5]">⚡ <span>1</span> <kbd>5</kbd></button>
+        <button class="nade-pill" id="nade-smoke" title="Smoke [6]">💨 <span>1</span> <kbd>6</kbd></button>
+        <button class="nade-pill" id="nade-molotov" title="Molotov [7]">🔥 <span>1</span> <kbd>7</kbd></button>
+      </div>
+      <div class="weapon-slots">
+        <button class="slot-pill" data-slot="1" id="slot-1">1: M4A1-S</button>
+        <button class="slot-pill" data-slot="2" id="slot-2">2: USP-S</button>
+        <button class="slot-pill" data-slot="3" id="slot-3">3: Karambit</button>
+      </div>
+      <div class="ammo-box">
+        <div class="weapon-title" id="hud-weapon">USP-S</div>
+        <div class="ammo-numbers">
+          <span id="hud-ammo-mag">12</span>
+          <span class="ammo-sep">/</span>
+          <span id="hud-ammo-res">36</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SEA & AIR WARFARE TACTICAL HUD (AIRPORT RUNWAY + NAVAL TELEMETRY + BUY STORE + 1-8 FLEET HOTBAR!) -->
+    <div id="veh-lock-box" class="veh-lock-box hidden">
+      <div class="vl-diamond"></div>
+      <div class="vl-label" id="vl-label">LOCK</div>
+    </div>
+    <div id="veh-hud" class="veh-hud hidden">
+      <div class="veh-telemetry">
+        <div class="vt-pill"><span>⚡ ΤΑΧΥΤΗΤΑ</span><strong id="vt-speed">0 KTS</strong></div>
+        <div class="vt-pill"><span>🧭 ΥΨΟΣ</span><strong id="vt-alt">0 M</strong></div>
+        <div class="vt-pill"><span>🚀 RMB</span><strong id="vt-sec">READY</strong></div>
+        <div class="vt-pill"><span>🔧 [R]</span><strong id="vt-rep">READY</strong></div>
+        <button id="btn-veh-shop" class="vt-btn gold" type="button">🛒 Κατάστημα [B]</button>
+        <button id="btn-veh-exit" class="vt-btn" type="button">🚪 Έξοδος / 🪂 [E]</button>
+        <button id="btn-veh-cam" class="vt-btn" type="button">🎥 Κάμερα [V]</button>
+      </div>
+      <div class="veh-hotbar" id="veh-hotbar">
+        <button class="vh-slot" data-veh="car" type="button"><b>1</b> 🚗 SUV</button>
+        <button class="vh-slot" data-veh="tank" type="button"><b>2</b> 🪖 Tank</button>
+        <button class="vh-slot" data-veh="gunboat" type="button"><b>3</b> 🛥 PT Boat</button>
+        <button class="vh-slot" data-veh="destroyer" type="button"><b>4</b> 🚢 Destroyer</button>
+        <button class="vh-slot" data-veh="submarine" type="button"><b>5</b> 🤿 Submarine</button>
+        <button class="vh-slot" data-veh="battleship" type="button"><b>6</b> 🛳 Battleship</button>
+        <button class="vh-slot" data-veh="dreadnought" type="button"><b>7</b> ⚓ Carrier</button>
+        <button class="vh-slot" data-veh="patrol_heli" type="button"><b>8</b> 🚁 LittleBird</button>
+        <button class="vh-slot" data-veh="jet" type="button"><b>9</b> ✈️ F-16</button>
+        <button class="vh-slot" data-veh="heli" type="button"><b>0</b> 🚁 Apache</button>
+        <button class="vh-slot" data-veh="a10" type="button"><b>-</b> 🦅 A-10</button>
+        <button class="vh-slot" data-veh="stealth" type="button"><b>=</b> 🛫 B-2</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Android / Mobile Multi-Touch Controls -->
+  <div id="touch-controls" class="hidden">
+    <div id="touch-move-zone"></div>
+    <div id="joy-base"><div id="joy-nub"></div></div>
+    <div id="touch-aim-zone"></div>
+
+    <button id="btn-touch-buy" class="t-btn t-buy">🛒 BUY</button>
+    <button id="btn-touch-use" class="t-btn t-use hidden">💣 PLANT / DEFUSE</button>
+    <button id="btn-touch-fire" class="t-btn t-fire">FIRE</button>
+    <button id="btn-touch-scope" class="t-btn t-scope">🎯</button>
+    <button id="btn-touch-reload" class="t-btn t-reload">↻</button>
+    <button id="btn-touch-jump" class="t-btn t-jump">▲</button>
+    <button id="btn-touch-crouch" class="t-btn t-crouch">▼</button>
+    <button id="btn-touch-swap" class="t-btn t-swap">⇄</button>
+    <button id="btn-touch-nade" class="t-btn t-nade">💣</button>
+    <button id="btn-touch-inspect" class="t-btn t-inspect">✨</button>
+  </div>
+
+  <!-- ORGANIZED CS2 TACTICAL BUY MENU (7 CLEAN CATEGORIES INCLUDING MELEE & AXES!) -->
+  <div id="buy-menu" class="modal hidden">
+    <div class="modal-card buy-v19-card">
+      <div class="buy-header">
+        <div>
+          <h2 id="buy-menu-title">⚔️ WARZONE ZERO — ARMORY</h2>
+          <p class="buy-subtitle" id="buy-timer-note">Πάτα 1-8 ή διάλεξε κατηγορία • Όπλα, 🪓 Μαχαίρια &amp; Τσεκούρια, Αναβαθμίσεις!</p>
+        </div>
+        <div class="buy-head-right">
+          <div class="buy-loadout-strip" id="buy-loadout-strip">1: M4A1-S • 2: USP-S • 3: Karambit</div>
+          <div class="buy-cash" id="buy-cash">$4500</div>
+        </div>
+      </div>
+
+      <div class="buy-v19-layout">
+        <!-- Left: Crisp 7-Category Sidebar (Keys 1-7) -->
+        <div class="buy-cat-sidebar" id="wheel-ring">
+          <button class="buy-cat-btn" data-cat="pistols" type="button"><kbd>1</kbd><span>🔫 Pistols</span></button>
+          <button class="buy-cat-btn" data-cat="heavy" type="button"><kbd>2</kbd><span>💥 Heavy</span></button>
+          <button class="buy-cat-btn" data-cat="smgs" type="button"><kbd>3</kbd><span>⚡ SMGs</span></button>
+          <button class="buy-cat-btn active" data-cat="rifles" type="button"><kbd>4</kbd><span>🎯 Rifles</span></button>
+          <button class="buy-cat-btn melee-tab" data-cat="melee" type="button"><kbd>5</kbd><span>🪓 Μαχαίρια &amp; Τσεκούρια</span></button>
+          <button class="buy-cat-btn" data-cat="gear" type="button"><kbd>6</kbd><span>🛡 Εξοπλισμός</span></button>
+          <button class="buy-cat-btn" data-cat="nades" type="button"><kbd>7</kbd><span>💣 Χειροβομβίδες</span></button>
+          <button class="buy-cat-btn melee-tab" data-cat="upgrades" type="button"><kbd>8</kbd><span>⚡ Αναβαθμίσεις</span></button>
+        </div>
+
+        <!-- Right: Clean Organized Items Grid + Skin Selector -->
+        <div class="wheel-items-panel">
+          <div class="wheel-cat-title" id="wheel-cat-title">4 • RIFLES</div>
+          <div class="buy-grid buy-grid-v19" id="buy-grid"></div>
+          <div class="skin-bar" id="buy-skin-bar">
+            <span class="skin-label">🎨 Skin (FREE):</span>
+            <div class="skin-pills" id="buy-skin-pills"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="buy-footer">
+        <button id="btn-close-buy" class="btn-primary" type="button">Επιστροφή στη Μάχη [B]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Authentic CS:GO Competitive Scoreboard (Tab) -->
+  <div id="scoreboard" class="modal hidden">
+    <div class="modal-card score-card">
+      <div class="score-header">
+        <div>
+          <h2>WARZONE ZERO <span id="sb-mode-label">5v5</span> — <span id="sb-map-name">DUST II</span></h2>
+          <div class="sb-rank-line" id="sb-rank-badge">🏅 Rank: Gold Nova II</div>
+        </div>
+        <button id="btn-close-score" class="mini-btn">✕</button>
+      </div>
+      <div class="score-columns">
+        <div class="score-team ct-col">
+          <h3>COUNTER-TERRORISTS <span id="sb-ct-score">0</span></h3>
+          <table>
+            <thead><tr><th>Παίκτης</th><th>Όπλο</th><th>K</th><th>D</th><th>★</th><th>$</th></tr></thead>
+            <tbody id="sb-ct-body"></tbody>
+          </table>
+        </div>
+        <div class="score-team t-col">
+          <h3>TERRORISTS <span id="sb-t-score">0</span></h3>
+          <table>
+            <thead><tr><th>Παίκτης</th><th>Όπλο</th><th>K</th><th>D</th><th>★</th><th>$</th></tr></thead>
+            <tbody id="sb-t-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Menu / WARZONE ZERO Professional Widescreen Step-by-Step Deployment Lobby -->
+  <div id="main-menu" class="modal wz-menu-backdrop">
+    <div class="wz-embers" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="modal-card menu-card menu-v16 wz-command-card">
+      <!-- Professional AAA Widescreen Command Header: Clean Logo Emblem + Brand + Operator + Nav -->
+      <div class="wz-pro-header">
+        <div class="wz-pro-brand">
+          <div class="wz-logo-frame">
+            <img src="./assets/warzone-zero-logo.jpg" alt="WARZONE ZERO" class="wz-logo-thumb" />
+          </div>
+          <div class="wz-brand-copy">
+            <div class="wz-brand-title">WARZONE <span>ZERO</span></div>
+            <div class="wz-brand-meta">TACTICAL COMBINED-ARMS WARFARE • 100% ΔΩΡΕΑΝ</div>
+          </div>
+        </div>
+        <div class="wz-pro-right">
+          <div class="menu-profile-box">
+            <div class="profile-name-wrap">
+              <span>🪖</span>
+              <input type="text" id="inp-name" class="name-input compact-name" maxlength="14" placeholder="Operator" value="Operator" />
+            </div>
+            <div class="career-pill" id="career-stats">🏆 0 Νίκες • 💀 0 Kills • ⌖ 0 HS</div>
+          </div>
+          <div class="menu-nav-tabs wz-top-nav" id="menu-nav-tabs">
+            <button class="mnav-btn active" data-tab="match" type="button">⚔️ ΑΓΩΝΑΣ</button>
+            <button class="mnav-btn" data-tab="loadout" type="button">🔪 ΕΞΟΠΛΙΣΜΟΣ</button>
+            <button class="mnav-btn" data-tab="settings" type="button">⚙️ ΡΥΘΜΙΣΕΙΣ</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 1: STEP-BY-STEP DEPLOYMENT (01 -> 02 -> 03 -> 04) -->
+      <div class="menu-pane active" id="pane-match">
+        <!-- STEP 01: CONNECTION -->
+        <div class="wz-step-card">
+          <div class="wz-step-head"><span class="wz-step-num">01</span><span>ΣΥΝΔΕΣΗ &amp; LOBBY</span></div>
+          <div class="playmode-tabs" id="opt-playmode">
+            <button class="pm-tab active" data-val="solo" type="button">
+              <span class="pm-ico">🤖</span>
+              <span class="pm-txt"><strong>Μόνος</strong><small>Offline vs Bots</small></span>
+            </button>
+            <button class="pm-tab" data-val="online" type="button">
+              <span class="pm-ico">🌍</span>
+              <span class="pm-txt"><strong>Με Φίλους Online</strong><small>Κωδικός Δωματίου (0€)</small></span>
+            </button>
+            <button class="pm-tab" data-val="lan" type="button">
+              <span class="pm-ico">📶</span>
+              <span class="pm-txt"><strong>Ίδιο Wi-Fi (LAN)</strong><small>0 Lag • Χωρίς Ίντερνετ</small></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Interactive Friends Multiplayer Lobby (only shown in Online / LAN modes) -->
+        <div id="mp-lobby" class="mp-lobby hidden">
+          <div class="mp-lobby-head">
+            <span id="mp-status" class="mp-status">🟡 Ετοιμασία Lobby...</span>
+            <div id="mp-code-pill" class="mp-code-pill hidden">
+              <span>ΚΩΔΙΚΟΣ:</span>
+              <strong id="mp-code-val">-----</strong>
+              <button id="btn-copy-code" class="btn-mini" type="button">📋 Αντιγραφή</button>
+            </div>
+          </div>
+          <div id="mp-online-controls" class="mp-controls-row">
+            <button id="btn-mp-create" class="btn-mp-create" type="button">✨ Νέο Δωμάτιο</button>
+            <div class="mp-join-wrap">
+              <input type="text" id="inp-room-code" class="code-input" maxlength="8" placeholder="Κωδικός (π.χ. 4829K)" />
+              <button id="btn-mp-join" class="btn-mp-join" type="button">🔑 Μπες</button>
+            </div>
+          </div>
+          <div class="mp-bots-row">
+            <span class="mp-lbl">🤖 Bots:</span>
+            <div class="seg-buttons compact" id="opt-mp-bots">
+              <button class="seg active" data-val="1" type="button">Φίλοι + Bots</button>
+              <button class="seg" data-val="0" type="button">⚔️ Μόνο Φίλοι (1v1/PvP)</button>
+            </div>
+          </div>
+          <div class="mp-roster-wrap">
+            <div class="mp-roster-title">👥 Παίκτες στο Δωμάτιο (<span id="mp-count">1</span>)</div>
+            <div id="mp-roster" class="mp-roster"></div>
+          </div>
+        </div>
+
+        <!-- STEP 02: BATTLE MODE -->
+        <div class="wz-step-card">
+          <div class="wz-step-head"><span class="wz-step-num">02</span><span>ΕΠΙΛΟΓΗ ΤΡΟΠΟΥ ΜΑΧΗΣ</span></div>
+          <div class="seg-buttons wz-mode-grid" id="opt-mode">
+            <button class="seg active" data-val="competitive" type="button">💣 Competitive</button>
+            <button class="seg" data-val="deathmatch" type="button">⚡ Deathmatch</button>
+            <button class="seg" data-val="armsrace" type="button">🎯 Arms Race</button>
+            <button class="seg mode-all" data-val="openworld" type="button">🌍 Open World (Πόλεις &amp; Οχήματα)</button>
+            <button class="seg mode-sea" data-val="naval" type="button">⚓ Ναυμαχία</button>
+            <button class="seg mode-air" data-val="air" type="button">✈️ Αερομαχία</button>
+            <button class="seg mode-all" data-val="combined" type="button">🌊✈️ Θάλασσα &amp; Αέρας</button>
+          </div>
+        </div>
+
+        <!-- STEP 03A: CONTEXTUAL VEHICLE PICKER (ONLY SHOWN IN VEHICLE/OPEN WORLD MODES — STRICTLY FILTERED BY THEME!) -->
+        <div class="wz-step-card hidden" id="sec-vehicle-pick">
+          <div class="wz-step-head"><span class="wz-step-num">03</span><span id="lbl-vehicle-step">ΕΠΙΛΟΓΗ ΑΡΧΙΚΟΥ ΟΧΗΜΑΤΟΣ</span></div>
+          <div class="seg-buttons" id="opt-vehicle">
+            <button class="seg active" data-val="car" type="button">🚗 Αμάξι SUV (FREE)</button>
+            <button class="seg" data-val="tank" type="button">🪖 Τανκ M1 Abrams</button>
+            <button class="seg" data-val="gunboat" type="button">🛥 PT Boat (FREE)</button>
+            <button class="seg" data-val="destroyer" type="button">🚢 Stealth Destroyer</button>
+            <button class="seg" data-val="submarine" type="button">🤿 Υποβρύχιο</button>
+            <button class="seg" data-val="battleship" type="button">🛳 Battleship</button>
+            <button class="seg" data-val="dreadnought" type="button">⚓ Αεροπλανοφόρο</button>
+            <button class="seg" data-val="patrol_heli" type="button">🚁 Little Bird (FREE)</button>
+            <button class="seg" data-val="jet" type="button">✈️ F-16 Jet</button>
+            <button class="seg" data-val="heli" type="button">🚁 Apache</button>
+            <button class="seg" data-val="a10" type="button">🦅 A-10 Warthog</button>
+            <button class="seg" data-val="stealth" type="button">🛫 B-2 Stealth</button>
+          </div>
+        </div>
+
+        <!-- STEP 03B: CONTEXTUAL MAP PICKER (ONLY SHOWN IN INFANTRY MODES!) -->
+        <div class="wz-step-card" id="sec-map-pick">
+          <div class="wz-step-head"><span class="wz-step-num">03</span><span>ΕΠΙΛΟΓΗ ΧΑΡΤΗ ΠΕΖΙΚΟΥ (15 ΧΑΡΤΕΣ 200m)</span></div>
+          <div class="seg-buttons" id="opt-map">
+            <button class="seg active" data-val="random" type="button">🎲 Τυχαίο</button>
+            <button class="seg" data-val="santorini" type="button">🇬🇷 Santorini</button>
+            <button class="seg" data-val="vertigo" type="button">🏙 Vertigo</button>
+            <button class="seg" data-val="anubis" type="button">🐫 Anubis</button>
+            <button class="seg" data-val="cobble" type="button">🏰 Cobble</button>
+            <button class="seg" data-val="cache" type="button">☢️ Cache</button>
+            <button class="seg" data-val="jungle" type="button">🌴 Jungle</button>
+            <button class="seg" data-val="train" type="button">🚂 Train</button>
+            <button class="seg" data-val="ancient" type="button">🗿 Ancient</button>
+            <button class="seg" data-val="office" type="button">❄️ Office</button>
+            <button class="seg" data-val="italy" type="button">🏘 Italy</button>
+            <button class="seg" data-val="overpass" type="button">🌲 Overpass</button>
+            <button class="seg" data-val="dust2" type="button">🏜 Dust II</button>
+            <button class="seg" data-val="mirage" type="button">🏛 Mirage</button>
+            <button class="seg" data-val="inferno" type="button">🔥 Inferno</button>
+            <button class="seg" data-val="nuke" type="button">🏭 Nuke</button>
+          </div>
+        </div>
+
+        <!-- STEP 04: SQUAD, TEAM & BOT DIFFICULTY -->
+        <div class="wz-step-card">
+          <div class="wz-step-head"><span class="wz-step-num">04</span><span>ΟΜΑΔΑ &amp; ΔΥΣΚΟΛΙΑ</span></div>
+          <div class="wz-step4-grid">
+            <div class="wz-mini-group" id="opt-size-wrap">
+              <span class="wz-mini-lbl">Μέγεθος</span>
+              <div class="seg-buttons" id="opt-size">
+                <button class="seg active" data-val="5" type="button">5v5</button>
+                <button class="seg" data-val="8" type="button">8v8</button>
+                <button class="seg" data-val="10" type="button">10v10</button>
+              </div>
+            </div>
+            <div class="wz-mini-group">
+              <span class="wz-mini-lbl">Παράταξη</span>
+              <div class="seg-buttons" id="opt-team">
+                <button class="seg active" data-val="CT" type="button">🛡 CT</button>
+                <button class="seg" data-val="T" type="button">🔥 T</button>
+              </div>
+            </div>
+            <div class="wz-mini-group">
+              <span class="wz-mini-lbl">Δυσκολία Bots</span>
+              <div class="seg-buttons" id="opt-diff">
+                <button class="seg" data-val="easy" type="button">Εύκολο</button>
+                <button class="seg active" data-val="normal" type="button">Κανονικό</button>
+                <button class="seg" data-val="hard" type="button">Pro</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: LOADOUT (KNIVES, SKINS, CROSSHAIR) -->
+      <div class="menu-pane" id="pane-loadout">
+        <div class="menu-grid-cards">
+          <div class="menu-card-sec full-span">
+            <label>🪓 Μαχαίρια, Τσεκούρια &amp; Melee (100% Δωρεάν — και στο [B] → Κατηγορία 5!)</label>
+            <div class="seg-buttons" id="opt-knife">
+              <button class="seg active" data-val="karambit" type="button">🌙 Karambit</button>
+              <button class="seg" data-val="butterfly" type="button">🦋 Butterfly</button>
+              <button class="seg" data-val="m9" type="button">⚔️ M9 Bayonet</button>
+              <button class="seg" data-val="huntsman" type="button">🗡 Huntsman</button>
+              <button class="seg" data-val="axe" type="button">🪓 Tactical Axe</button>
+              <button class="seg" data-val="katana" type="button">⚔️ Katana</button>
+              <button class="seg" data-val="machete" type="button">🔪 Machete</button>
+              <button class="seg" data-val="crowbar" type="button">🔧 Crowbar</button>
+            </div>
+          </div>
+
+          <div class="menu-card-sec full-span">
+            <label>🎨 Weapon &amp; Knife Skin (100% Δωρεάν)</label>
+            <div class="seg-buttons" id="opt-skin">
+              <button class="seg active" data-val="asiimov" type="button">Asiimov</button>
+              <button class="seg" data-val="dragon" type="button">Dragon Gold</button>
+              <button class="seg" data-val="neon" type="button">Hyper Neon</button>
+              <button class="seg" data-val="crimson" type="button">Crimson Web</button>
+              <button class="seg" data-val="default" type="button">Tactical</button>
+            </div>
+          </div>
+
+          <div class="menu-card-sec full-span">
+            <label>🎯 Στόχαστρο (Crosshair Style)</label>
+            <div class="seg-buttons" id="opt-ch">
+              <button class="seg active" data-val="classic" type="button">Classic Green</button>
+              <button class="seg" data-val="cyan" type="button">Cyan Pro</button>
+              <button class="seg" data-val="dot" type="button">Red Dot</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: SETTINGS & CONTROLS -->
+      <div class="menu-pane" id="pane-settings">
+        <div class="menu-card-sec">
+          <label>🎛 Ήχος, Αφή &amp; Ευαισθησία</label>
+          <div class="opt-row">
+            <label class="toggle-item">
+              <input type="checkbox" id="chk-touch" />
+              <span>📱 Android Αφή</span>
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" id="chk-sound" checked />
+              <span>🔊 Ήχος</span>
+            </label>
+            <label class="sens-item">
+              <span>🖱 Ευαισθησία: <strong id="sens-val">1.0</strong></span>
+              <input type="range" id="rng-sens" min="0.4" max="2.2" step="0.1" value="1.0" />
+            </label>
+          </div>
+        </div>
+
+        <div class="menu-card-sec">
+          <label>⌨️ Πλήκτρα Χειρισμού (PC)</label>
+          <div class="keys-grid">
+            <div><kbd>WASD</kbd> Κίνηση</div>
+            <div><kbd>LMB</kbd> Βολή / Slash</div>
+            <div><kbd>RMB</kbd> Στόχευση (ADS/Scope) / Backstab</div>
+            <div><kbd>1 / 2 / 3</kbd> Όπλα / Μαχαίρι</div>
+            <div><kbd>4-7</kbd> Χειροβομβίδες</div>
+            <div><kbd>B</kbd> Buy Wheel</div>
+            <div><kbd>R</kbd> Reload</div>
+            <div><kbd>F</kbd> Inspect</div>
+            <div><kbd>G / E</kbd> Drop / Pickup &amp; C4</div>
+            <div><kbd>Z / Tab</kbd> Radio / Scoreboard</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sticky Bottom Action Bar -->
+      <div class="menu-footer-bar">
+        <div class="loadout-summary-pill" id="loadout-summary">🔪 Karambit • 🎨 Asiimov</div>
+        <div class="menu-actions">
+          <button id="btn-play" class="btn-primary big wz-deploy-btn" type="button">▶ DEPLOY TO WARZONE</button>
+          <button id="btn-resume" class="btn-secondary hidden" type="button">Συνέχεια</button>
+          <button id="btn-fullscreen" class="btn-secondary" type="button">⛶ Fullscreen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- End Match Overlay -->
+  <div id="match-end" class="modal hidden">
+    <div class="modal-card end-card">
+      <div class="brand-badge">WARZONE ZERO — OPERATION COMPLETE</div>
+      <h2 id="end-winner-title">VICTORY!</h2>
+      <div class="end-score-big">
+        <span class="ct-text" id="end-ct">5</span>
+        <span>—</span>
+        <span class="t-text" id="end-t">3</span>
+      </div>
+      <div class="end-rank" id="end-rank-badge">🏅 Skill Group: Master Guardian I</div>
+      <p id="end-stats">Kills: 0 • Deaths: 0 • ★ MVPs: 0</p>
+      <div class="menu-actions">
+        <button id="btn-play-again" class="btn-primary big">🔄 Νέος Αγώνας</button>
+        <button id="btn-back-menu" class="btn-secondary">Αρχικό Μενού</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js?v=33"></script>
+</body>
+</html>
