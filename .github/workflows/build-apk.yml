@@ -39,7 +39,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
       - name: Install Capacitor & Sync Offline Web Assets
         run: |
           npm install
@@ -48,9 +48,9 @@ jobs:
           npx cap sync android
       - name: Apply WARZONE ZERO App Icon & Landscape Fullscreen
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil
           python3 - <<'PY'
-          import os, subprocess
-          subprocess.check_call(["python3", "-m", "pip", "install", "-q", "Pillow"])
+          import os
           from PIL import Image
           src = Image.open("assets/warzone-zero-logo.jpg").convert("RGBA")
           w, h = src.size
